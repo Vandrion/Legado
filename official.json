@@ -1,89 +1,89 @@
 {
-  "tag_name": "3.26.33",
-  "name": "Release 3.26.33",
-  "body": "### 下载哪个包\n\n- legado-3.26.33-core-*.apk：基础包，不含本地推理运行时；云端 OCR、AI 识图/翻译可用。\n- legado-3.26.33-comic-*.apk：漫画增强版，内置本地 OCR、擦字与气泡检测，体积明显更大。\n- 原 full 版用户：产品标记已从 full 改为 comic，应用内更新不会跨包升级，请手动下载一次 comic 包，之后恢复正常更新。\n\n### 更新内容\n\n* feat(cache): 支持书源正文缓存随阅读配色失效 (#2690)\n* fix(read-aloud): 恢复系统媒体控件的上一句和下一句 (#2699)\n* fix(manga): 复用漫画阅读缓存原图并透传长按保存错误 (#2698)\n* ci(workflows): Auto Build 现场构建 Web 前端，不再回写产物\n* ci(workflows): Build Web 产物提交后触发 Auto Build\n* fix(bookshelf): 首页与书架顶部展示设置分离\n* feat(reader): 书内链接跳转后可返回原阅读位置\n* fix(eink): 将电纸书模式开关移至外观设置\n* fix(reader): 取消下拉删除书签的提示\n* feat(bookshelf): 新增首页和书架顶部展示样式\n* fix(reader): 隔离同名书籍副本的阅读状态\n* fix(eink): 阅读正文跟随亮暗切换\n* fix(ui): 修复上游同步后的主题与菜单回归\n* feat(cache): 支持孤立章节缓存恢复及 TXT/EPUB 导出 (#2674)\n* feat(eink): 电纸书模式优化 (#2668)\n* fix: 修复 Web 阅读页空格跨章翻页中断 (#2666)\n* chore(ui): 同步 COUI、Miuix 和 Mochi 上游\n* feat(home): 优化最近阅读与立体书架\n* refactor(bookshelf): 失效信号改走 domain 广播并清理死配置\n* fix(readaloud): 空闲链路解析移出主线程并下沉语速换算\n* feat(bookshelf): 添加首页和书架的循环立体书架\n* fix(coui): 恢复单行开关设置项高度\n* feat(theme): 重整外观设置与导航项管理\n* feat(bookshelf): 书架新增按本地文件大小排序 (#2661)\n* fix(readaloud): 修复听书语速不生效与最高速度被限制在 2× (#2660)\n\n**Full Changelog**: https://github.com/Vandrion/Legado/compare/3.26.31...3.26.33",
+  "tag_name": "3.26.34",
+  "name": "Release 3.26.34",
+  "body": "### 下载哪个包\n\n- legado-3.26.34-core-*.apk：基础包，不含本地推理运行时；云端 OCR、AI 识图/翻译可用。\n- legado-3.26.34-comic-*.apk：漫画增强版，内置本地 OCR、擦字与气泡检测，体积明显更大。\n- 原 full 版用户：产品标记已从 full 改为 comic，应用内更新不会跨包升级，请手动下载一次 comic 包，之后恢复正常更新。\n\n### 更新内容\n\n* test(reader): cover captured function references in slider callbacks\n* fix(read-config): 兼容原版与旧版排版配置导入、补全边界校验并修复恢复刷新时序 (#2736)\n* fix(mimo): use non-stream MP3, shared MimoEndpoints routing, dynamic timeout/retry, and MiMo thinking control (#2704)\n* fix(reader): recreate liquid slider gestures when geometry changes\n* fix(reader): refresh liquid slider callbacks after brightness mode changes\n* ci(test): Robolectric 改走 Maven Central 镜像，并修正 mochi 0.4.0 的玻璃兼容测试\n* chore(ui-forks): 跟随 mochi 格式化提交，重发布 6e76e36\n* chore(ui-forks): 同步 COUI 17.0.1-alpha1 与 mochi 上游，适配输入框新 API\n* test(textfield): 测试类改名为 AppTextFieldMiuixStateTest（同时覆盖双向同步）\n* test(textfield): 覆盖 Miuix 密码遮挡与 String↔TextFieldState 双向同步\n* refactor(textfield): 去掉 Miuix 旧重载，密码遮挡改用输出变换\n* feat(textfield): Miuix 引擎改用 TextFieldState 重载\n* chore(deps): 同步 vendored Miuix 到 v0.9.5-rc05\n* chore: 哇噢\n* fix(webview): 修正底部网页弹窗的顶部安全区留白 (#2711)\n* refactor(eink): 统一电纸书判定并收敛漫画系统栏来源\n* fix(manga,eink): 修复漫画弹窗关闭后状态栏未自动隐藏及电纸书模式 UI 适配问题 (#2709)\n* feat(reader): 将正文搜索改为底部面板\n* fix(book-source): 恢复导入时的已有分组建议\n* fix(ai): 使对话系统提示词配置生效\n* 修复空播放队列时云端 TTS 启动失败 (#2700)\n* feat(cloud-tts): 新增 Breeze TTS 与 Fish Audio 云引擎及多音色预设支持\n* fix: 统一 Web 阅读页键盘跨章翻页 (#2693)\n\n**Full Changelog**: https://github.com/Vandrion/Legado/compare/3.26.33...3.26.34",
   "prerelease": false,
-  "created_at": "2026-12-04T12:15:48Z",
+  "created_at": "2026-12-11T19:02:03Z",
   "assets": [
     {
-      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.33/legado-3.26.33-comic-arm64-v8a.apk",
+      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.34/legado-3.26.34-comic-arm64-v8a.apk",
       "content_type": "application/vnd.android.package-archive",
-      "created_at": "2026-12-04T18:08:11Z",
+      "created_at": "2026-12-15T13:29:01Z",
       "download_count": 0,
-      "id": 833357431,
-      "name": "legado-3.26.33-comic-arm64-v8a.apk",
+      "id": 885258045,
+      "name": "legado-3.26.34-comic-arm64-v8a.apk",
       "state": "uploaded",
-      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/833357431"
+      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/885258045"
     },
     {
-      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.33/legado-3.26.33-comic-armeabi-v7a.apk",
+      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.34/legado-3.26.34-comic-armeabi-v7a.apk",
       "content_type": "application/vnd.android.package-archive",
-      "created_at": "2026-12-04T18:08:11Z",
+      "created_at": "2026-12-15T13:29:01Z",
       "download_count": 0,
-      "id": 833357425,
-      "name": "legado-3.26.33-comic-armeabi-v7a.apk",
+      "id": 885258046,
+      "name": "legado-3.26.34-comic-armeabi-v7a.apk",
       "state": "uploaded",
-      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/833357425"
+      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/885258046"
     },
     {
-      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.33/legado-3.26.33-comic-universal.apk",
+      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.34/legado-3.26.34-comic-universal.apk",
       "content_type": "application/vnd.android.package-archive",
-      "created_at": "2026-12-04T18:08:11Z",
+      "created_at": "2026-12-15T13:29:01Z",
       "download_count": 0,
-      "id": 833357433,
-      "name": "legado-3.26.33-comic-universal.apk",
+      "id": 885258052,
+      "name": "legado-3.26.34-comic-universal.apk",
       "state": "uploaded",
-      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/833357433"
+      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/885258052"
     },
     {
-      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.33/legado-3.26.33-core-arm64-v8a.apk",
+      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.34/legado-3.26.34-core-arm64-v8a.apk",
       "content_type": "application/vnd.android.package-archive",
-      "created_at": "2026-12-04T18:08:11Z",
+      "created_at": "2026-12-15T13:29:01Z",
       "download_count": 0,
-      "id": 833357423,
-      "name": "legado-3.26.33-core-arm64-v8a.apk",
+      "id": 885258050,
+      "name": "legado-3.26.34-core-arm64-v8a.apk",
       "state": "uploaded",
-      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/833357423"
+      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/885258050"
     },
     {
-      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.33/legado-3.26.33-core-armeabi-v7a.apk",
+      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.34/legado-3.26.34-core-armeabi-v7a.apk",
       "content_type": "application/vnd.android.package-archive",
-      "created_at": "2026-12-04T18:08:11Z",
+      "created_at": "2026-12-15T13:29:01Z",
       "download_count": 0,
-      "id": 833357424,
-      "name": "legado-3.26.33-core-armeabi-v7a.apk",
+      "id": 885258051,
+      "name": "legado-3.26.34-core-armeabi-v7a.apk",
       "state": "uploaded",
-      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/833357424"
+      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/885258051"
     },
     {
-      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.33/legado-3.26.33-core-universal.apk",
+      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.34/legado-3.26.34-core-universal.apk",
       "content_type": "application/vnd.android.package-archive",
-      "created_at": "2026-12-04T18:08:11Z",
+      "created_at": "2026-12-15T13:29:01Z",
       "download_count": 0,
-      "id": 833357421,
-      "name": "legado-3.26.33-core-universal.apk",
+      "id": 885258047,
+      "name": "legado-3.26.34-core-universal.apk",
       "state": "uploaded",
-      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/833357421"
+      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/885258047"
     },
     {
-      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.33/mapping-comic.txt",
+      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.34/mapping-comic.txt",
       "content_type": "text/plain",
-      "created_at": "2026-12-04T18:08:11Z",
+      "created_at": "2026-12-15T13:29:01Z",
       "download_count": 0,
-      "id": 833357432,
+      "id": 885258053,
       "name": "mapping-comic.txt",
       "state": "uploaded",
-      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/833357432"
+      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/885258053"
     },
     {
-      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.33/mapping-core.txt",
+      "browser_download_url": "https://github.com/Vandrion/Legado/releases/download/3.26.34/mapping-core.txt",
       "content_type": "text/plain",
-      "created_at": "2026-12-04T18:08:11Z",
+      "created_at": "2026-12-15T13:29:01Z",
       "download_count": 0,
-      "id": 833357435,
+      "id": 885258044,
       "name": "mapping-core.txt",
       "state": "uploaded",
-      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/833357435"
+      "url": "https://api.github.com/repos/Vandrion/Legado/releases/assets/885258044"
     }
   ]
 }

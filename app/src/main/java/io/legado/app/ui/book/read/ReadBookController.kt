@@ -1,6 +1,6 @@
 package io.legado.app.ui.book.read
 
-import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.SearchManager
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -13,11 +13,13 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.View
-import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.script.rhino.runScriptWithContext
 import io.legado.app.BuildConfig
@@ -25,7 +27,6 @@ import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.BookType
 import io.legado.app.data.appDb
-import io.legado.app.data.entities.BookProgress
 import io.legado.app.data.repository.HighlightRuleRepository
 import io.legado.app.feature.reader.core.gesture.ReaderTapAction
 import io.legado.app.feature.reader.core.model.ReaderElement
@@ -97,7 +98,6 @@ import io.legado.app.utils.isAbsUrl
 import io.legado.app.utils.longToastOnUi
 import io.legado.app.utils.printOnDebug
 import io.legado.app.utils.sendToClip
-import io.legado.app.utils.setLightStatusBar
 import io.legado.app.utils.share
 import io.legado.app.utils.sysScreenOffTime
 import io.legado.app.utils.throttle
@@ -137,6 +137,7 @@ class ReadBookController(
      * 空表示「最后读过的那本」（朗读通知的进入方式），此时不设闸门。
      */
     private val routeBookUrl: String? = null,
+    private val canControlSystemBars: (ReadBookRouteHost) -> Boolean = { true },
 ) : ReadBookRouteHost,
     ReadBookInputHandler,
     ReadBook.ReaderRenderCallback {
@@ -173,6 +174,7 @@ class ReadBookController(
     private val readerImageRefreshMutex = Mutex()
     private var readerChapterInputPublishJob: Job? = null
     private val themeRefresh = ReaderThemeRefresh(activity.lifecycleScope)
+    private var inlineImageRefreshJob: Job? = null
 
     /**
      * 图片缓存容量上限，取堆上限的四分之一（并夹在固定上限内）。
@@ -329,9 +331,10 @@ class ReadBookController(
     }
 
     private fun refreshInlineImagesThenReload() {
-        activity.lifecycleScope.launch {
+        inlineImageRefreshJob?.cancel()
+        inlineImageRefreshJob = activity.lifecycleScope.launch {
             refreshVisibleInlineImages()
-            if (viewModel.isInitFinish) ReadBook.loadContent(resetPageOffset = false)
+            if (viewModel.isInitFinish) ReadBook.relayoutContent()
         }
     }
 
@@ -645,6 +648,9 @@ class ReadBookController(
 
     fun onComposeRendererDetached() {
         themeRefresh.cancel()
+        inlineImageRefreshJob?.cancel()
+        readerBackgroundLoadJob?.cancel()
+        readerBackgroundLoadGeneration++
         ReadBook.unregisterRender(this)
         readerChapterInputPublishJob?.cancel()
         readerChapterInputPublishJob = null
@@ -1918,6 +1924,8 @@ class ReadBookController(
         appliedDarkTheme = isDarkTheme
         appliedReadTheme = currentReadTheme
         ReadSessionState.isDarkThemeOverride = isDarkTheme
+        // 系统换色不会写入排版偏好，需在阅读会话采用新模式后刷新朗读高亮和设置快照。
+        viewModel.onReaderThemeApplied()
         val newTextColor = ReadBookConfig.textColor
         val newTitleColor = ReadBookConfig.resolvedTitleColor.takeIf { it != 0 } ?: newTextColor
         val newShadowColor = ReadBookConfig.textShadowColor
@@ -1939,7 +1947,12 @@ class ReadBookController(
             }) {
             val salt = 31L * isDarkTheme.hashCode() + colorChange.hashCode()
             directReaderPages = directReaderPages.map { it.remapThemeColors(colorChange, salt) }
-            directReaderPageIndex?.let(::publishDirectReaderWindow)
+        }
+        // 页眉页脚及高亮规则可以独立换色，即使正文同色也要重发页面。
+        directReaderPageIndex?.let(::publishDirectReaderWindow)
+        if (directReaderPaginationEnvironmentKey != null) {
+            // 首次附着时视口也可能先于主题就绪，已启动的分页需按新配色校验。
+            publishReaderPageWindow()
         }
         layoutController.viewport.value?.let { viewport ->
             updateComposeReaderBackground(viewport.widthPx, viewport.heightPx)
@@ -1993,7 +2006,6 @@ class ReadBookController(
         stopAutoPage()
         unregisterTimeBatteryReceiver()
         networkChangedListener.unRegister()
-        upSystemUiVisibility()
         if (!BuildConfig.DEBUG) Backup.autoBack(activity)
     }
 
@@ -2004,47 +2016,21 @@ class ReadBookController(
         onClose?.invoke() ?: activity.finish()
     }
 
-    @SuppressLint("WrongConstant")
     override fun upSystemUiVisibility(isInMultiWindow: Boolean, toolBarHide: Boolean) {
-        val window = activity.window
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.insetsController?.run {
-                if (toolBarHide && ReadBookConfig.hideNavigationBar) {
-                    hide(WindowInsets.Type.navigationBars())
-                } else {
-                    show(WindowInsets.Type.navigationBars())
-                }
-                if (toolBarHide && ReadBookConfig.hideStatusBar) {
-                    hide(WindowInsets.Type.statusBars())
-                } else {
-                    show(WindowInsets.Type.statusBars())
-                }
-            }
-        }
-
-        // Legacy flags
-        var flag = (View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                or View.SYSTEM_UI_FLAG_IMMERSIVE
-                or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
-        if (!isInMultiWindow) {
-            flag = flag or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-        }
-        if (ReadBookConfig.hideNavigationBar) {
-            flag = flag or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            if (toolBarHide) {
-                flag = flag or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-            }
-        }
-        if (ReadBookConfig.hideStatusBar && toolBarHide) {
-            flag = flag or View.SYSTEM_UI_FLAG_FULLSCREEN
-        }
-        window.decorView.systemUiVisibility = flag
-
-        if (toolBarHide) {
-            activity.setLightStatusBar(ReadBookConfig.durConfig.curStatusIconDark())
+        if (!canControlSystemBars(this)) return
+        val lightStatusBar = if (toolBarHide) {
+            ReadBookConfig.durConfig.curStatusIconDark()
         } else {
-            activity.setLightStatusBar(ColorUtils.isColorLight(ReadBookConfig.resolvedMenuBgColor))
+            ColorUtils.isColorLight(ReadBookConfig.resolvedMenuBgColor)
         }
+        applyReaderSystemBars(
+            activity = activity,
+            isInMultiWindow = isInMultiWindow,
+            toolBarHide = toolBarHide,
+            hideStatusBar = ReadBookConfig.hideStatusBar,
+            hideNavigationBar = ReadBookConfig.hideNavigationBar,
+            lightStatusBar = lightStatusBar,
+        )
     }
 
     fun screenOffTimerStart() {
@@ -2729,12 +2715,6 @@ class ReadBookController(
                 pendingSearchNavigation = null
                 searchSelection = null
                 directReaderPageIndex?.let(::publishDirectReaderWindow)
-            }
-
-            is ReadBookEffect.SyncBookProgress -> {
-                viewModel.onIntent(ReadBookIntent.ShowDialog(
-                    ReadBookDialog.SureSyncProgress(BookProgress(effect.book))
-                ))
             }
 
             is ReadBookEffect.ShowConfirmSkipToChapter -> {
@@ -3546,3 +3526,67 @@ data class SelectionMenuConfigItem(
     val enabled: Boolean? = null,
     val showState: Int? = null
 )
+
+/**
+ * 将阅读器系统栏显隐与状态栏/导航栏图标明暗应用到宿主窗口。
+ *
+ * API 30+ 仅走 [WindowInsetsControllerCompat]，不再回写已废弃的 `decorView.systemUiVisibility`，
+ * 避免在 edge-to-edge 窗口上残留 `IMMERSIVE_STICKY` 或覆盖 `APPEARANCE_LIGHT_STATUS_BARS`。
+ * 阅读器按当前阅读背景计算同一图标明暗，并同时应用到状态栏与导航栏，避免导航栏残留外壳图标色。
+ */
+internal fun applyReaderSystemBars(
+    activity: Activity,
+    isInMultiWindow: Boolean,
+    toolBarHide: Boolean,
+    hideStatusBar: Boolean,
+    hideNavigationBar: Boolean,
+    lightStatusBar: Boolean,
+) {
+    val window = activity.window
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        val hideAny = toolBarHide && (hideStatusBar || hideNavigationBar)
+        controller.systemBarsBehavior = if (hideAny) {
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+        }
+        if (toolBarHide && hideNavigationBar) {
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.navigationBars())
+        }
+        if (toolBarHide && hideStatusBar) {
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
+        }
+        controller.isAppearanceLightStatusBars = lightStatusBar
+        controller.isAppearanceLightNavigationBars = lightStatusBar
+        return
+    }
+
+    @Suppress("DEPRECATION")
+    run {
+        var flag = (View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            or View.SYSTEM_UI_FLAG_IMMERSIVE
+            or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        if (!isInMultiWindow) {
+            flag = flag or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        }
+        if (hideNavigationBar) {
+            flag = flag or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            if (toolBarHide) {
+                flag = flag or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            }
+        }
+        if (hideStatusBar && toolBarHide) {
+            flag = flag or View.SYSTEM_UI_FLAG_FULLSCREEN
+        }
+        window.decorView.systemUiVisibility = flag
+    }
+    WindowCompat.getInsetsController(window, window.decorView).run {
+        isAppearanceLightStatusBars = lightStatusBar
+        isAppearanceLightNavigationBars = lightStatusBar
+    }
+}

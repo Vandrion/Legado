@@ -93,6 +93,7 @@ import io.legado.app.ui.book.read.sheet.LocalCastSheetVisuals
 import io.legado.app.ui.book.read.sheet.ReaderBookSheetRoute
 import io.legado.app.ui.book.read.sheet.ReaderBookSourceActions
 import io.legado.app.ui.book.read.sheet.TextSelectMenuConfigSheet
+import io.legado.app.ui.book.read.sheet.rememberSheetAlive
 import io.legado.app.ui.book.searchContent.SearchContentResult
 import io.legado.app.ui.login.SourceLoginType
 import io.legado.app.ui.main.AndroidPlatformCapabilities
@@ -233,6 +234,17 @@ fun ReadBookRouteScreen(
                     !state.menuConfig.readMenuFloatingBottomBar &&
                             state.menuConfig.readMenuBottomBarBlurMode == ReadMenuBlurMode.LiquidGlass
                     ))
+    // 仅在阅读菜单、搜索栏或正文内悬浮弹窗实际可见（及退场动画 500ms 期间）录制整屏离屏层；
+    // 纯阅读翻页与进/退书 sharedBounds 转场期间不挂载 hazeSource / layerBackdrop，
+    // 避免逐帧重建 1080×2340 Vulkan 离屏图像（零动效损失）。
+    val menuOrOverlayActive =
+        state.menuVisible || state.isShowingSearchResult || state.activeSheet != null
+    val keepMenuBackdropAlive = rememberSheetAlive(
+        show = menuOrOverlayActive,
+        exitMillis = 500L,
+    )
+    val recordMenuHazeSource = useMenuHazeSource && keepMenuBackdropAlive
+    val recordMenuLayerBackdrop = !isEInkMode && keepMenuBackdropAlive
     val canHandleBack = isTopRoute
 
     var isDismissed by remember { mutableStateOf(false) }
@@ -519,8 +531,10 @@ fun ReadBookRouteScreen(
 
     // ── System UI sync ────────────────────────────────────────────────
 
-    LaunchedEffect(state.menuVisible) {
-        host.upSystemUiVisibility(host.isInMultiWindowModeCompat, !state.menuVisible)
+    LaunchedEffect(isTopRoute, state.menuVisible) {
+        if (isTopRoute) {
+            host.upSystemUiVisibility(host.isInMultiWindowModeCompat, !state.menuVisible)
+        }
     }
 
     // ── Search result collection (from Navigation3 search route) ──────
@@ -586,7 +600,7 @@ fun ReadBookRouteScreen(
         withFrameNanos { }
         loadingFrameTracker.report(ReaderStartupFramePhase.LOADING)
     }
-    LaunchedEffect(isDarkTheme, isEInkMode) {
+    LaunchedEffect(controller, isDarkTheme, isEInkMode) {
         controller.onAppThemeChanged(isDarkTheme)
     }
     // 消息进出时重发窗口：消息页由画布按普通页渲染，画布要在 msg 变化当帧拿到它。
@@ -618,6 +632,8 @@ fun ReadBookRouteScreen(
         ReadStyleMode.EInk -> state.styleConfig.bgStrEInk
     }
     val usesImageBackground = backgroundType != 0
+    // 纯色底直接使用当前模式的颜色，避免上一次加载的背景再次盖住它。
+    val readerBackgroundImage = readerBackground.drawable.takeIf { usesImageBackground }
     // Only image backgrounds need a neutral placeholder independent of asynchronous color extraction.
     val readerPlaceholderColor = if (usesImageBackground) {
         LegadoTheme.colorScheme.surface
@@ -705,7 +721,7 @@ fun ReadBookRouteScreen(
                 // `Compose:recompose` 之内）。子系统不用 tracing 时 marker 是空操作。
                 ReaderPerfTrace.marker("compose.background.begin")
                 ReaderBackgroundSurface(
-                    backgroundImage = readerBackground.drawable,
+                    backgroundImage = readerBackgroundImage,
                     backgroundImageAlpha = readerBackgroundAlpha(state.styleConfig.bgAlpha),
                     modifier = Modifier.fillMaxSize(),
                     animateAppearance = true,
@@ -724,7 +740,7 @@ fun ReadBookRouteScreen(
                     transitionMode = readerTransitionMode,
                     pageTurnSpeed = ReaderPageTurnSpeed.fromValue(state.styleConfig.pageAnimSpeed),
                 backgroundColor = readerSurfaceColor,
-                backgroundImage = readerBackground.drawable,
+                backgroundImage = readerBackgroundImage,
                 backgroundRevision = readerBackground.revision,
                 backgroundImageAlpha = readerBackgroundAlpha(state.styleConfig.bgAlpha),
                 selectionColor = LegadoTheme.colorScheme.primary.copy(alpha = 0.28f),
@@ -739,13 +755,19 @@ fun ReadBookRouteScreen(
                         } else Modifier
                     )
                     .then(
-                        if (useMenuHazeSource) {
+                        if (recordMenuHazeSource) {
                             Modifier.hazeSource(menuHazeState)
                         } else {
                             Modifier
                         }
                     )
-                    .layerBackdrop(menuBackdrop)
+                    .then(
+                        if (recordMenuLayerBackdrop) {
+                            Modifier.layerBackdrop(menuBackdrop)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .then(
                         if (selectionBackdrop != null) {
                             with(selectionBackdrop) { Modifier.recordReaderWhileSelecting(selectionMenuState) }
@@ -759,7 +781,9 @@ fun ReadBookRouteScreen(
                     hasNextChapter = controller::hasNextComposeChapter,
                     hasPreviousChapter = controller::hasPreviousComposeChapter,
                 onToggleMenu = controller::showComposeActionMenu,
-                onToggleBookmark = { viewModel.onIntent(ReadBookIntent.ToggleBookmark) },
+                onToggleBookmark = remember(viewModel) {
+                    { viewModel.onIntent(ReadBookIntent.ToggleBookmark) }
+                },
                 swipeToBookmarkEnabled = readPreferences.swipeToAddBookmark,
                 hasBookmarkOnCurrentPage = controller::hasBookmarkOnComposePage,
                 cachedImage = controller::cachedReaderImage,
@@ -776,7 +800,7 @@ fun ReadBookRouteScreen(
                 onElementLongPress = controller::onComposeReaderElementLongPress,
                 selectionEnabled = readPreferences.selectText,
                 selectionHapticsEnabled = readPreferences.selectVibrator,
-                tapActionGrid = ReaderTapActionGrid.fromLegacyValues(
+                tapActionGrid = remember(
                     readPreferences.clickActionTL,
                     readPreferences.clickActionTC,
                     readPreferences.clickActionTR,
@@ -786,7 +810,19 @@ fun ReadBookRouteScreen(
                     readPreferences.clickActionBL,
                     readPreferences.clickActionBC,
                     readPreferences.clickActionBR,
-                ),
+                ) {
+                    ReaderTapActionGrid.fromLegacyValues(
+                        readPreferences.clickActionTL,
+                        readPreferences.clickActionTC,
+                        readPreferences.clickActionTR,
+                        readPreferences.clickActionML,
+                        readPreferences.clickActionMC,
+                        readPreferences.clickActionMR,
+                        readPreferences.clickActionBL,
+                        readPreferences.clickActionBC,
+                        readPreferences.clickActionBR,
+                    )
+                },
                 onTapAction = controller::onComposeTapAction,
                 onReaderInteraction = controller::screenOffTimerStart,
                 configuredTouchSlopPx = readPreferences.pageTouchSlop,
@@ -847,23 +883,27 @@ fun ReadBookRouteScreen(
             preferences = readPreferences,
             isDarkTheme = isDarkTheme,
         ) {
-            ReadBookMenuBar(
-                state = state,
-                preferences = readPreferences,
-                eyeProtectionActive = eyeProtectionActive,
-                onIntent = { intent ->
-                    if (intent !is ReadBookIntent.SkipToPage ||
-                        !controller.seekComposeChapterPage(intent.pageIndex)
-                    ) {
-                        viewModel.onIntent(intent)
-                    }
-                },
-                onBrightnessPreview = host::previewBrightness,
-                backdrop = menuBackdrop,
-                hazeState = if (useMenuHazeSource) menuHazeState else null,
-                seekState = viewModel.seekState,
-            )
-            ReadBookSearchBar(state = state, onIntent = viewModel::onIntent)
+            if (readerEntranceSettled || state.menuVisible || state.isShowingSearchResult) {
+                ReadBookMenuBar(
+                    state = state,
+                    preferences = readPreferences,
+                    eyeProtectionActive = eyeProtectionActive,
+                    onIntent = remember(viewModel, controller) {
+                        { intent ->
+                            if (intent !is ReadBookIntent.SkipToPage ||
+                                !controller.seekComposeChapterPage(intent.pageIndex)
+                            ) {
+                                viewModel.onIntent(intent)
+                            }
+                        }
+                    },
+                    onBrightnessPreview = host::previewBrightness,
+                    backdrop = menuBackdrop,
+                    hazeState = if (useMenuHazeSource) menuHazeState else null,
+                    seekState = viewModel.seekState,
+                )
+                ReadBookSearchBar(state = state, onIntent = viewModel::onIntent)
+            }
             ReadBookFloatingActionBar(
                 state = state,
                 onIntent = viewModel::onIntent,
